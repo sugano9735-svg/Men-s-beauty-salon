@@ -15,10 +15,18 @@
     }
     #appFrame {
       width: 100%;
-      height: 100vh;
-      height: 100dvh;
+      height: calc(100vh + 37px);
+      height: calc(100dvh + 37px);
+      margin-top: -37px;
       border: none;
       display: block;
+    }
+    @media (max-width: 600px) {
+      #appFrame {
+        height: calc(100vh + 56px);
+        height: calc(100dvh + 56px);
+        margin-top: -56px;
+      }
     }
     #loadingSplash {
       position: fixed;
@@ -54,10 +62,8 @@
   <iframe id="appFrame" allow="clipboard-write; clipboard-read" allowfullscreen></iframe>
 
   <script>
-    // ▼ GASの最新デプロイURL（末尾が /exec のもの）
     const GAS_EXEC_URL = "https://script.google.com/macros/s/AKfycbz2Vh1jmkmH4RYrUSjWKWSmpSAEK-YDPqYCaPcx63r_BKZRkpJaP_jeubXstY4yll0g/exec";
 
-    // ▼ ページ種別に応じたタブタイトル＆読み込み画面カラー設定
     const PAGE_META = {
       user_stella:    { title: "stella 事前カウンセリングシート", bg: "linear-gradient(135deg, #f5f3ff 0%, #ede9fe 50%, #fdf2f8 100%)", color: "#6d28d9" },
       consent_stella: { title: "stella 店頭同意書", bg: "linear-gradient(135deg, #f5f3ff 0%, #ede9fe 50%, #fdf2f8 100%)", color: "#6d28d9" },
@@ -79,7 +85,6 @@
       splash.style.color = meta.color;
     }
 
-    // ▼ クエリパラメータ（?page=... 等）をそのままGASへ引き継ぐ
     const targetUrl = GAS_EXEC_URL + (window.location.search || "");
     const frame = document.getElementById("appFrame");
     frame.src = targetUrl;
@@ -92,7 +97,6 @@
       }
     });
 
-    // ▼ 念のため一定時間経過でもローディングを解除
     setTimeout(function() {
       const splash = document.getElementById("loadingSplash");
       if (splash && splash.style.display !== "none") {
@@ -101,9 +105,6 @@
       }
     }, 5000);
 
-    // =================================================================
-    // 🔒 ID・パスワード＆設定の確実な記憶ブリッジ（iPhone Safari対応）
-    // =================================================================
     const STORAGE_PREFIX = "queens_app_";
     const ALLOWED_KEYS = ["savedId", "savedPw", "dMyName", "dMyChar", "dLen", "dEmoji"];
 
