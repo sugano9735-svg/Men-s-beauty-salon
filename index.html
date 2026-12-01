@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>クィーンズアプリ</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #fff0f5;
+      font-family: 'Helvetica Neue', Arial, 'Hiragino Kaku Gothic ProN', 'Hiragino Sans', Meiryo, sans-serif;
+    }
+    #appFrame {
+      width: 100%;
+      height: 100vh;
+      height: 100dvh;
+      border: none;
+      display: block;
+    }
+    #loadingSplash {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: linear-gradient(135deg, #fff0f5 0%, #e6e6fa 50%, #f0f8ff 100%);
+      color: #ff527b;
+      font-weight: bold;
+      z-index: 10;
+      transition: opacity 0.3s ease;
+    }
+    .splash-spinner {
+      width: 44px;
+      height: 44px;
+      border: 4px solid rgba(255, 101, 133, 0.25);
+      border-top-color: #ff6585;
+      border-radius: 50%;
+      animation: spin 0.9s linear infinite;
+      margin-bottom: 14px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+  </style>
+</head>
+<body>
+  <div id="loadingSplash">
+    <div class="splash-spinner"></div>
+    <div id="loadingText">読み込み中...</div>
+  </div>
+
+  <iframe id="appFrame" allow="clipboard-write; clipboard-read" allowfullscreen></iframe>
+
+  <script>
+    // ▼ GASの最新デプロイURL（末尾が /exec のもの）
+    const GAS_EXEC_URL = "https://script.google.com/macros/s/AKfycbz2Vh1jmkmH4RYrUSjWKWSmpSAEK-YDPqYCaPcx63r_BKZRkpJaP_jeubXstY4yll0g/exec";
+
+    // ▼ ページ種別に応じたタブタイトル＆読み込み画面カラー設定
+    const PAGE_META = {
+      user_stella:    { title: "stella 事前カウンセリングシート", bg: "linear-gradient(135deg, #f5f3ff 0%, #ede9fe 50%, #fdf2f8 100%)", color: "#6d28d9" },
+      consent_stella: { title: "stella 店頭同意書", bg: "linear-gradient(135deg, #f5f3ff 0%, #ede9fe 50%, #fdf2f8 100%)", color: "#6d28d9" },
+      user:           { title: "事前カウンセリングシート", bg: "#fff5f5", color: "#ff527b" },
+      consent:        { title: "店頭同意書", bg: "#fff5f5", color: "#ff527b" },
+      card:           { title: "MyPointPass", bg: "#fff0f5", color: "#ff527b" },
+      shift:          { title: "シフトスケジュール", bg: "#fff0f5", color: "#ff527b" },
+      review:         { title: "施術後お客様アンケート", bg: "#fff5f5", color: "#ff527b" },
+      vip:            { title: "クィーンズアプリ VIP LOUNGE", bg: "#fff0f5", color: "#ff527b" }
+    };
+
+    const params = new URLSearchParams(window.location.search);
+    const pageKey = params.get("page") || "";
+    const meta = PAGE_META[pageKey];
+    if (meta) {
+      document.title = meta.title;
+      const splash = document.getElementById("loadingSplash");
+      splash.style.background = meta.bg;
+      splash.style.color = meta.color;
+    }
+
+    // ▼ クエリパラメータ（?page=... 等）をそのままGASへ引き継ぐ
+    const targetUrl = GAS_EXEC_URL + (window.location.search || "");
+    const frame = document.getElementById("appFrame");
+    frame.src = targetUrl;
+
+    frame.addEventListener("load", function() {
+      const splash = document.getElementById("loadingSplash");
+      if (splash) {
+        splash.style.opacity = "0";
+        setTimeout(function() { splash.style.display = "none"; }, 300);
+      }
+    });
+
+    // ▼ 念のため一定時間経過でもローディングを解除
+    setTimeout(function() {
+      const splash = document.getElementById("loadingSplash");
+      if (splash && splash.style.display !== "none") {
+        splash.style.opacity = "0";
+        setTimeout(function() { splash.style.display = "none"; }, 300);
+      }
+    }, 5000);
+
+    // =================================================================
+    // 🔒 ID・パスワード＆設定の確実な記憶ブリッジ（iPhone Safari対応）
+    // =================================================================
+    const STORAGE_PREFIX = "queens_app_";
+    const ALLOWED_KEYS = ["savedId", "savedPw", "dMyName", "dMyChar", "dLen", "dEmoji"];
+
+    function isAllowedOrigin(origin) {
+      if (!origin) return false;
+      return origin === "https://script.google.com" || origin.endsWith(".googleusercontent.com");
+    }
+
+    window.addEventListener("message", function(event) {
+      if (!isAllowedOrigin(event.origin)) return;
+      const msg = event.data;
+      if (!msg || typeof msg !== "object") return;
+
+      if (msg.type === "QUEENS_STORAGE_GET") {
+        const result = {};
+        const reqKeys = Array.isArray(msg.keys) ? msg.keys : ALLOWED_KEYS;
+        reqKeys.forEach(function(k) {
+          if (ALLOWED_KEYS.indexOf(k) !== -1) {
+            try {
+              const val = localStorage.getItem(STORAGE_PREFIX + k);
+              if (val !== null) result[k] = val;
+            } catch (e) {}
+          }
+        });
+        if (event.source && typeof event.source.postMessage === "function") {
+          event.source.postMessage({ type: "QUEENS_STORAGE_DATA", data: result }, event.origin);
+        }
+      } else if (msg.type === "QUEENS_STORAGE_SET" && msg.items && typeof msg.items === "object") {
+        Object.keys(msg.items).forEach(function(k) {
+          if (ALLOWED_KEYS.indexOf(k) !== -1) {
+            try {
+              localStorage.setItem(STORAGE_PREFIX + k, String(msg.items[k] || ""));
+            } catch (e) {}
+          }
+        });
+      } else if (msg.type === "QUEENS_STORAGE_REMOVE" && Array.isArray(msg.keys)) {
+        msg.keys.forEach(function(k) {
+          if (ALLOWED_KEYS.indexOf(k) !== -1) {
+            try {
+              localStorage.removeItem(STORAGE_PREFIX + k);
+            } catch (e) {}
+          }
+        });
+      }
+    });
+  </script>
+</body>
+</html>
